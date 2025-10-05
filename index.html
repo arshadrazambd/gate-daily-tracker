@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GATE Daily Task Tracker</title>
+  <style>
+    body { font-family: 'Poppins', sans-serif; background: #f5f6fa; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; color: #2f3640; }
+    header { width: 100%; background: #273c75; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    h1 { margin: 0; font-size: 1.5em; }
+    #countdown { font-size: 1.1em; }
+    .container { margin-top: 30px; width: 90%; max-width: 1000px; background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); padding: 20px; }
+    .row { display: flex; gap: 20px; align-items: flex-start; }
+    .left, .right { flex: 1; }
+    input, textarea { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #dcdde1; border-radius: 5px; }
+    button { background: #273c75; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #40739e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #dcdde1; }
+    th { background: #f1f2f6; }
+    #totalQuestions { margin-top: 10px; font-weight: bold; text-align: right; }
+    .calendar-wrap { margin-top: 20px; }
+    .month-year { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .weekday-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
+    .weekday { text-align: center; font-weight: 600; font-size: 0.9rem; color: #444; }
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .day { min-height: 60px; padding: 6px; border-radius: 6px; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; background: #e9eef8; color: #222; cursor: pointer; }
+    .day .num { font-weight: 700; margin-bottom: 6px; }
+    .done { background: #4ade80; color: #052e16; }
+    .missed { background: #ef4444; color: #fff; }
+    .upcoming { background: #f1f5f9; color: #333; }
+    .empty { background: transparent; cursor: default; }
+    .legend { display:flex; gap:10px; margin-top:8px; align-items:center; }
+    .legend span { display:inline-flex; align-items:center; gap:6px; }
+    .box { width:14px; height:14px; border-radius:3px; display:inline-block; }
+    .box.done { background:#4ade80 } .box.missed{ background:#ef4444 } .box.upcoming{ background:#f1f5f9; border:1px solid #dcdde1 }
+    @media (max-width: 900px) { .row { flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GATE Daily Task Tracker</h1>
+    <div id="countdown"></div>
+  </header>
+
+  <div class="container">
+    <div class="row">
+      <div class="left">
+        <h3>Add / Update Daily Task</h3>
+        <input type="date" id="dateInput">
+        <textarea id="taskInput" placeholder="What did you study today?"></textarea>
+        <input type="number" id="questionsInput" placeholder="Questions Solved" min="0">
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <button onclick="addOrUpdateTask()">Add / Update Task</button>
+          <button onclick="clearAll()" style="background:#ef4444">Clear All</button>
+        </div>
+
+        <h3 style="margin-top:18px">Daily Tasks</h3>
+        <div id="totalQuestions">Total Questions This Month: 0</div>
+        <table id="taskTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Task</th>
+              <th>Questions Solved</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="right">
+        <div class="month-year">
+          <h3>Monthly Consistency Tracker</h3>
+          <div id="monthYear"></div>
+        </div>
+
+        <div class="weekday-row">
+          <div class="weekday">Sun</div>
+          <div class="weekday">Mon</div>
+          <div class="weekday">Tue</div>
+          <div class="weekday">Wed</div>
+          <div class="weekday">Thu</div>
+          <div class="weekday">Fri</div>
+          <div class="weekday">Sat</div>
+        </div>
+
+        <div class="calendar" id="calendar"></div>
+
+        <div class="legend">
+          <span><span class="box done"></span> Done</span>
+          <span><span class="box missed"></span> Missed</span>
+          <span><span class="box upcoming"></span> Upcoming</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const examDate = new Date('2026-02-05');
+    function updateCountdown() {
+      const today = new Date();
+      const diff = examDate - today;
+      const months = Math.floor(diff / (1000 * 60 * 60 * 24 * 30));
+      const days = Math.floor((diff / (1000 * 60 * 60 * 24)) % 30);
+      document.getElementById('countdown').textContent = `${months} months ${days} days left for GATE (05/02/2026)`;
+    }
+    updateCountdown();
+
+    let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+    function saveTasks() {
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+    }
+
+    function addOrUpdateTask() {
+      const date = document.getElementById('dateInput').value;
+      const taskText = document.getElementById('taskInput').value.trim();
+      const questions = parseInt(document.getElementById('questionsInput').value) || 0;
+
+      if (!date || !taskText) return alert('Please enter date and task details!');
+
+      const existingIndex = tasks.findIndex(t => t.date === date);
+      if (existingIndex !== -1) {
+        tasks[existingIndex] = { date, task: taskText, questions };
+      } else {
+        tasks.push({ date, task: taskText, questions });
+      }
+
+      tasks.sort((a, b) => new Date(a.date) - new Date(b.date));
+      saveTasks();
+      renderTasks();
+
+      document.getElementById('dateInput').value = '';
+      document.getElementById('taskInput').value = '';
+      document.getElementById('questionsInput').value = '';
+    }
+
+    function deleteTask(index) {
+      if (confirm('Delete this task?')) {
+        tasks.splice(index, 1);
+        saveTasks();
+        renderTasks();
+      }
+    }
+
+    function clearAll() {
+      if (confirm('Clear ALL tasks? This cannot be undone.')) {
+        tasks = [];
+        saveTasks();
+        renderTasks();
+      }
+    }
+
+    function getMonthlyTotal(year, month) {
+      const now = new Date();
+      const y = year !== undefined ? year : now.getFullYear();
+      const m = month !== undefined ? month : now.getMonth();
+      return tasks.filter(t => new Date(t.date).getFullYear() === y && new Date(t.date).getMonth() === m)
+                  .reduce((sum, t) => sum + (t.questions || 0), 0);
+    }
+
+    function renderTasks() {
+      const tbody = document.querySelector('#taskTable tbody');
+      tbody.innerHTML = '';
+      tasks.forEach((t, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${t.date}</td>
+          <td><input type='text' value='${t.task}' onchange='updateTask(${index}, this.value, null)'></td>
+          <td><input type='number' value='${t.questions || 0}' min='0' onchange='updateTask(${index}, null, this.value)'></td>
+          <td><button onclick='deleteTask(${index})'>Delete</button></td>
+        `;
+        tbody.appendChild(row);
+      });
+      const now = new Date();
+      document.getElementById('totalQuestions').textContent = `Total Questions This Month: ${getMonthlyTotal(now.getFullYear(), now.getMonth())}`;
+      renderCalendar();
+    }
+
+    function updateTask(index, newTask, newQuestions) {
+      if (newTask !== null) tasks[index].task = newTask;
+      if (newQuestions !== null) tasks[index].questions = parseInt(newQuestions) || 0;
+      saveTasks();
+      renderTasks();
+    }
+
+    function renderCalendar(year, month) {
+      const now = new Date();
+      const y = typeof year === 'number' ? year : now.getFullYear();
+      const m = typeof month === 'number' ? month : now.getMonth();
+
+      const calendarEl = document.getElementById('calendar');
+      calendarEl.innerHTML = '';
+      document.getElementById('monthYear').textContent = `${y} - ${String(m+1).padStart(2,'0')}`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const today = new Date();
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day empty';
+        calendarEl.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const cell = document.createElement('div');
+        cell.className = 'day';
+        const cellDate = new Date(y, m, d);
+
+        const hasTask = tasks.some(t => t.date === dateStr);
+        if (hasTask) cell.classList.add('done');
+        else if (cellDate <= new Date(today.getFullYear(), today.getMonth(), today.getDate())) cell.classList.add('missed');
+        else cell.classList.add('upcoming');
+
+        cell.innerHTML = `<div class="num">${d}</div>`;
+
+        if (hasTask) {
+          const taskObj = tasks.find(t => t.date === dateStr);
+          const small = document.createElement('div');
+          small.style.fontSize = '0.8rem';
+          small.style.marginTop = '4px';
+          small.textContent = `${taskObj.questions || 0} q`; 
+          cell.appendChild(small);
+        }
+
+        cell.addEventListener('click', () => {
+          document.getElementById('dateInput').value = dateStr;
+          const taskObj = tasks.find(t => t.date === dateStr);
+          if(taskObj){
+            document.getElementById('taskInput').value = taskObj.task;
+            document.getElementById('questionsInput').value = taskObj.questions;
+          } else {
+            document.getElementById('taskInput').value = '';
+            document.getElementById('questionsInput').value = '';
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        calendarEl.appendChild(cell);
+      }
+    }
+
+    renderTasks();
+    updateCountdown();
+  </script>
+</body>
+</html>
